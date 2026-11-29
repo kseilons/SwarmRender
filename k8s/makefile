@@ -63,3 +63,29 @@ chaos-test-worker:
 	kubectl get pods -l app=worker-service -o wide -w
 
 .PHONY: k3s-master k3s-label-nodes registry build-images push-images helm-lint helm-template helm-install helm-uninstall verify-placement chaos-test-worker
+# Проброс портов всех сервисов для доступа из локальной сети
+port-forward:
+	@pkill -f "kubectl port-forward" || true
+	@nohup kubectl port-forward --address 0.0.0.0 -n $(NAMESPACE) svc/frontend 3000:80 >/dev/null 2>&1 &
+	@nohup kubectl port-forward --address 0.0.0.0 -n $(NAMESPACE) svc/api-gateway 8000:8000 >/dev/null 2>&1 &
+	@nohup kubectl port-forward --address 0.0.0.0 -n $(NAMESPACE) svc/keycloak 8083:8080 >/dev/null 2>&1 &
+	@nohup kubectl port-forward --address 0.0.0.0 -n $(NAMESPACE) svc/minio 9000:9000 9001:9001 >/dev/null 2>&1 &
+	@nohup kubectl port-forward --address 0.0.0.0 -n $(NAMESPACE) svc/grafana 3001:3000 >/dev/null 2>&1 &
+	@nohup kubectl port-forward --address 0.0.0.0 -n $(NAMESPACE) svc/prometheus 9090:9090 >/dev/null 2>&1 &
+	@nohup kubectl port-forward --address 0.0.0.0 -n $(NAMESPACE) svc/vault 8200:8200 >/dev/null 2>&1 &
+	@echo "Проброс портов запущен:"
+	@echo "  Frontend:     http://$(MASTER_IP):3000"
+	@echo "  API Gateway:  http://$(MASTER_IP):8000"
+	@echo "  Keycloak:     http://$(MASTER_IP):8083"
+	@echo "  MinIO S3 API: http://$(MASTER_IP):9000"
+	@echo "  MinIO UI:     http://$(MASTER_IP):9001"
+	@echo "  Grafana:      http://$(MASTER_IP):3001"
+	@echo "  Prometheus:   http://$(MASTER_IP):9090"
+	@echo "  Vault UI:     http://$(MASTER_IP):8200"
+	@echo "  PostgreSQL:   $(MASTER_IP):5432"
+
+stop-port-forward:
+	@pkill -f "kubectl port-forward" || true
+	@echo "Проброс портов остановлен."
+
+.PHONY: k3s-master k3s-label-nodes registry build-images push-images helm-lint helm-template helm-install helm-uninstall verify-placement chaos-test-worker port-forward stop-port-forward
